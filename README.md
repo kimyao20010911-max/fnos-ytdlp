@@ -1,5 +1,7 @@
 # fnos-ytdlp
 
+[English](README.en.md) | 简体中文
+
 飞牛 fnOS 上的 YouTube 下载器：浏览器打开 Web 界面，粘贴链接即可下载最高画质视频与音频，由 ffmpeg 合并后存到 NAS 的共享目录。
 
 - 后端：Go 单文件静态二进制（无运行时依赖）
