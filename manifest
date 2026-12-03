@@ -1,0 +1,12 @@
+appname               = ytdlp
+version               = 1.0.2
+display_name          = yt-dlp 下载器
+desc                  = 在飞牛 fnOS 上下载 YouTube 视频：支持 cookies 上传、目录选择、最高画质自动合并，内置 ffmpeg 与 deno，无需额外依赖。
+platform              = x86
+source                = thirdparty
+maintainer            = bgs
+distributor           = bgs
+desktop_uidir         = ui
+desktop_applaunchname = ytdlp.Application
+service_port          = 8899
+ctl_stop              = true

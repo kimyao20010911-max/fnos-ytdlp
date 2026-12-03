@@ -1,0 +1,17 @@
+# build inputs / outputs
+downloads/
+app/server/
+*.fpk
+*.tgz
+build/
+dist/
+dist-*/
+*.log
+
+# python
+__pycache__/
+*.pyc
+
+# os
+.DS_Store
+Thumbs.db

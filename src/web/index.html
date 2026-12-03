@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yt-dlp 下载器 · 飞牛 fnOS</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --fg:#1b1f24; --mut:#6b7280; --line:#e5e7eb; --accent:#2563eb; --ok:#16a34a; --err:#dc2626; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#171a21; --fg:#e6e8eb; --mut:#9aa3af; --line:#262b35; --accent:#3b82f6; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  .sub { color: var(--mut); font-size: 13px; margin-bottom: 18px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  label { display:block; font-size: 13px; color: var(--mut); margin-bottom: 6px; }
+  input[type=text], input[type=password], select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--fg); font-size:14px; }
+  .row { display:flex; gap:8px; }
+  .row > * { min-width:0; }
+  .row input { flex:1; }
+  button { padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--fg); cursor:pointer; font-size:14px; white-space:nowrap; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color:#fff; font-weight:600; }
+  button.primary:disabled { opacity:.5; cursor:not-allowed; }
+  button.danger { color: var(--err); border-color: var(--err); }
+  .hint { font-size:12px; color:var(--mut); margin-top:6px; }
+  .bar { height:10px; background:var(--line); border-radius:99px; overflow:hidden; margin:10px 0 8px; }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+  .status { font-size:13px; color:var(--mut); min-height:20px; word-break: break-all; }
+  pre.log { margin:10px 0 0; padding:10px; background:rgba(127,127,127,.08); border-radius:8px; max-height:220px; overflow:auto; font:12px/1.45 ui-monospace,Consolas,monospace; white-space:pre-wrap; word-break:break-all; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  dialog { border:none; border-radius:12px; padding:0; width:min(560px, 92vw); background:var(--card); color:var(--fg); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .dlg-h { display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid var(--line); font-weight:600; }
+  .dlg-b { padding:10px 16px; max-height:52vh; overflow:auto; }
+  .dlg-f { display:flex; gap:8px; justify-content:flex-end; padding:12px 16px; border-top:1px solid var(--line); }
+  .dir { padding:8px 10px; border-radius:6px; cursor:pointer; font-size:14px; }
+  .dir:hover { background:rgba(127,127,127,.12); }
+  .path { font:12px ui-monospace,Consolas,monospace; color:var(--mut); word-break:break-all; }
+  details summary { cursor:pointer; color:var(--mut); font-size:13px; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  @media (max-width:560px){ .grid2{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>yt-dlp 下载器</h1>
+  <div class="sub">飞牛 fnOS · 下载最高画质视频与音频并由 ffmpeg 合并 · <span id="ver"></span></div>
+
+  <div class="card">
+    <label>视频地址</label>
+    <div class="row">
+      <input type="text" id="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+      <button id="paste">粘贴</button>
+      <button id="diag">诊断</button>
+    </div>
+    <div class="hint">支持 YouTube 及 yt-dlp 支持的其他站点；回车可直接开始。</div>
+  </div>
+
+  <div class="card">
+    <div class="grid2">
+      <div>
+        <label>cookies.txt（可选）</label>
+        <div class="row">
+          <input type="text" id="cookiesInfo" readonly value="未载入 cookies">
+          <button id="pickCookies">选择文件</button>
+          <button id="clearCookies">清除</button>
+        </div>
+        <input type="file" id="cookieFile" accept=".txt,text/plain" hidden>
+        <div class="hint">会员 / 年龄限制 / 人机校验时必填。导出方式见下方说明。</div>
+      </div>
+      <div>
+        <label>保存位置</label>
+        <div class="row">
+          <input type="text" id="outdir" readonly>
+          <button id="browse">浏览…</button>
+        </div>
+        <div class="hint">默认保存到共享目录下的 yt-dlp 文件夹。</div>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div>
+        <label>输出格式</label>
+        <select id="format">
+          <option value="best">最高画质（自动容器）</option>
+          <option value="mp4">MP4 兼容（H.264/AAC）</option>
+          <option value="audio">仅下载音频（mp3）</option>
+        </select>
+      </div>
+      <div>
+        <label>代理（可选，如 http://192.168.1.2:7890）</label>
+        <input type="text" id="proxy" placeholder="留空则使用系统/直连">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="primary" id="start">开始下载</button>
+      <button class="danger" id="cancel" disabled>取消</button>
+      <button id="saveCfg">保存设置</button>
+    </div>
+    <div class="bar"><i id="progress"></i></div>
+    <div class="status" id="status">就绪</div>
+    <pre class="log" id="log"></pre>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>cookies.txt 怎么导出 / 常见问题</summary>
+      <div class="hint" style="margin-top:10px">
+        1. 开一个全新无痕窗口登录 YouTube；<br>
+        2. 同一标签页打开 <code>https://www.youtube.com/robots.txt</code>；<br>
+        3. 用扩展 <b>Get cookies.txt LOCALLY</b> 导出（无痕窗口需先在扩展详情里允许无痕）；<br>
+        4. 导出后立即关闭无痕窗口，以后一直用这份文件。<br><br>
+        提示：本应用运行在 NAS 上，下载走 NAS 的网络出口；若出现 <code>Sign in to confirm you're not a bot</code>，
+        要么上传 cookies，要么在上面填代理。<br>
+        支持 mkv / webm / mp4 输出，容器由编码自动决定；MP4 兼容模式会强制 H.264+AAC。
+      </div>
+    </details>
+  </div>
+</div>
+
+<dialog id="browser">
+  <div class="dlg-h"><span>选择保存目录</span><button id="closeBrowser">✕</button></div>
+  <div class="dlg-b">
+    <div class="path" id="curPath"></div>
+    <div id="dirList" style="margin-top:8px"></div>
+  </div>
+  <div class="dlg-f">
+    <button id="upDir">上一级</button>
+    <button class="primary" id="chooseDir">选择此目录</button>
+  </div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let curBrowse = "";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  if (!r.ok) throw new Error(text.trim() || ("HTTP " + r.status));
+  try { return JSON.parse(text); } catch { return {}; }
+}
+
+function fmtPct(v){ return Math.max(0, Math.min(100, Number(v) || 0)); }
+
+async function refresh() {
+  let s;
+  try { s = await api("/api/state"); } catch { return; }
+  $("ver").textContent = "v" + (s.version || "") +
+    " · yt-dlp " + (s.ytdlpVersion || "?") +
+    " · deno " + (s.denoVersion || "?");
+  if (!$("outdir").dataset.touched) $("outdir").value = s.outdir || s.defaultOut || "";
+  $("cookiesInfo").value = s.cookiesInfo || "";
+  if (document.activeElement !== $("proxy")) $("proxy").value = s.proxy || "";
+  $("progress").style.width = fmtPct(s.percent) + "%";
+  const running = s.state === "running" || s.state === "merging";
+  $("start").disabled = running;
+  $("cancel").disabled = !running;
+
+  let st = "就绪";
+  if (s.state === "running") st = s.line || "下载中…";
+  else if (s.state === "merging") st = "正在用 ffmpeg 合并音视频…";
+  else if (s.state === "done") st = "✔ 完成：" + (s.file || "");
+  else if (s.state === "error") st = "✘ " + (s.error || "失败");
+  else if (s.state === "cancelled") st = "已取消";
+  const el = $("status");
+  el.textContent = st;
+  el.className = "status " + (s.state === "done" ? "ok" : s.state === "error" ? "err" : "");
+
+  const log = $("log");
+  const text = (s.log || []).join("\n");
+  if (log.textContent !== text) { log.textContent = text; log.scrollTop = log.scrollHeight; }
+}
+
+async function start() {
+  const url = $("url").value.trim();
+  if (!url) { alert("请先填写视频地址"); return; }
+  const fmt = $("format").value;
+  try {
+    await api("/api/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url,
+        outdir: $("outdir").value.trim(),
+        format: fmt === "audio" ? "best" : fmt,
+        audio: fmt === "audio",
+      }),
+    });
+  } catch (e) { alert("无法开始：" + e.message); }
+  refresh();
+}
+
+$("start").onclick = start;
+$("url").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
+$("paste").onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); if (t) $("url").value = t.trim(); }
+  catch { alert("浏览器不允许读取剪贴板，请手动粘贴"); }
+};
+
+// 诊断：让服务端跑一次 yt-dlp -F，把格式表直接显示在日志区（不用登 SSH）
+$("diag").onclick = async () => {
+  const url = $("url").value.trim();
+  if (!url) { alert("请先填写视频地址"); return; }
+  const log = $("log");
+  log.textContent = "诊断中（可能需要 10~30 秒）…";
+  try {
+    const r = await api("/api/diagnose", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    log.textContent = r.text || "（没有输出）";
+    log.scrollTop = 0;
+  } catch (e) {
+    log.textContent = "诊断失败：" + e.message;
+  }
+};
+$("cancel").onclick = async () => { try { await api("/api/cancel", { method: "POST" }); } catch {} refresh(); };
+
+$("pickCookies").onclick = () => $("cookieFile").click();
+$("cookieFile").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  try {
+    const r = await api("/api/cookies", { method: "POST", headers: { "Content-Type": "text/plain" }, body: text });
+    alert("已载入 cookies：" + (r.count || 0) + " 条 youtube cookie");
+  } catch (err) { alert("上传失败：" + err.message); }
+  e.target.value = "";
+  refresh();
+};
+$("clearCookies").onclick = async () => {
+  try { await api("/api/cookies", { method: "DELETE" }); } catch {}
+  refresh();
+};
+
+$("saveCfg").onclick = async () => {
+  try {
+    await api("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ outdir: $("outdir").value.trim(), proxy: $("proxy").value.trim() }),
+    });
+    $("outdir").dataset.touched = "";
+    alert("已保存");
+  } catch (e) { alert("保存失败：" + e.message); }
+};
+
+// ---- 目录浏览 ----
+async function browse(path) {
+  try {
+    const r = await api("/api/browse?path=" + encodeURIComponent(path || ""));
+    curBrowse = r.path;
+    $("curPath").textContent = r.path;
+    $("dirList").innerHTML = "";
+    if (r.parent) {
+      const up = document.createElement("div");
+      up.className = "dir"; up.textContent = "⬑ 上一级";
+      up.onclick = () => browse(r.parent);
+      $("dirList").appendChild(up);
+    }
+    (r.dirs || []).forEach((d) => {
+      const el = document.createElement("div");
+      el.className = "dir"; el.textContent = (d.name.startsWith(".") ? "" : "") + d.name + "/";
+      el.onclick = () => browse(d.path);
+      $("dirList").appendChild(el);
+    });
+    if (!(r.dirs || []).length) {
+      const el = document.createElement("div");
+      el.className = "hint"; el.textContent = "（没有子目录）";
+      $("dirList").appendChild(el);
+    }
+  } catch (e) { alert("浏览失败：" + e.message); }
+}
+$("browse").onclick = () => { $("browser").showModal(); browse($("outdir").value || ""); };
+$("closeBrowser").onclick = () => $("browser").close();
+$("upDir").onclick = () => browse(curBrowse.replace(/\/[^/]+\/?$/, "") || "/");
+$("chooseDir").onclick = () => {
+  if (curBrowse) { $("outdir").value = curBrowse; $("outdir").dataset.touched = "1"; }
+  $("browser").close();
+};
+
+refresh();
+setInterval(refresh, 1200);
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+#!/bin/bash
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+SERVER_DIR="${TRIM_APPDEST}/server"
+PORT="${TRIM_SERVICE_PORT:-8899}"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+check_process() {
+    local pid=$1
+    if kill -0 "${pid}" 2>/dev/null; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+status() {
+    if [ -f "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            return 0
+        else
+            rm -f "${PID_FILE}"
+        fi
+    fi
+    return 1
+}
+
+start_process() {
+    if status; then
+        return 0
+    fi
+
+    mkdir -p "${TRIM_PKGVAR}/tmp" "${TRIM_PKGVAR}/downloads"
+    # 包的解压过程可能丢失可执行位，启动前统一补上
+    chmod +x "${SERVER_DIR}"/* 2>/dev/null
+
+    if [ ! -x "${SERVER_DIR}/ytdlp-server" ]; then
+        echo "缺少服务端程序：${SERVER_DIR}/ytdlp-server" > "${TRIM_TEMP_LOGFILE}"
+        return 1
+    fi
+
+    log_msg "Starting ytdlp-server on port ${PORT} ..."
+    "${SERVER_DIR}/ytdlp-server" \
+        --port "${PORT}" \
+        --app "${TRIM_APPDEST}" \
+        --data "${TRIM_PKGVAR}" \
+        --version "${TRIM_APPVER:-1.0.2}" \
+        >> "${LOG_FILE}" 2>&1 &
+    printf "%s" "$!" > "${PID_FILE}"
+    sleep 1
+
+    if status; then
+        log_msg "started, pid=$(cat ${PID_FILE})"
+        return 0
+    fi
+
+    echo "ytdlp-server 启动失败，请查看 ${LOG_FILE}" > "${TRIM_TEMP_LOGFILE}"
+    return 1
+}
+
+stop_process() {
+    if [ -r "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            log_msg "stopping pid=${pid}"
+            kill -TERM "${pid}" 2>/dev/null
+            local count=0
+            while check_process "${pid}" && [ $count -lt 10 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+            if check_process "${pid}"; then
+                kill -KILL "${pid}" 2>/dev/null
+            fi
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    return 0
+}
+
+case $1 in
+start)
+    start_process || exit 1
+    exit 0
+    ;;
+stop)
+    stop_process
+    exit 0
+    ;;
+status)
+    if status; then
+        exit 0
+    else
+        exit 3
+    fi
+    ;;
+*)
+    exit 1
+    ;;
+esac

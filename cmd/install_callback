@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# 安装后执行：补齐可执行位、创建运行目录
+chmod +x "${TRIM_APPDEST}/server/"* 2>/dev/null
+mkdir -p "${TRIM_PKGVAR}/tmp" "${TRIM_PKGVAR}/downloads"
+
+exit 0
